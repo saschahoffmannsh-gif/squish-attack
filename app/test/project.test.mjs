@@ -127,7 +127,7 @@ test('Bundle-Prüfung findet Fremd-Code', () => {
     assert.ok(!/https?:\/\//.test(boot));
     const id = readFileSync(join(d, 'game/app/app-build-id.mjs'), 'utf8');
     assert.ok(!id.includes('__APP_COMMIT__'));
-    assert.match(id, /APP_MARK = '1\.0\.3-diag'/);
+    assert.match(id, /APP_MARK = '1\.0\.4-diag'/);
     assert.match(id, /APP_COMMIT = '[0-9a-f]+'/);
     assert.match(readFileSync(join(d, 'game/index.html'), 'utf8'), /data-app-no-fullscreen/);
   } finally { rmSync(d, { recursive: true, force: true }); }

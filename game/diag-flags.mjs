@@ -10,6 +10,7 @@ export const DIAG_DEFAULTS=Object.freeze({
   fusionOff:false,
   backdropOff:false,
   hapticsOff:false,
+  audioOff:false,
   adsOff:false,
   fpsCap60:false,
 });

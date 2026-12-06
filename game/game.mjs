@@ -783,6 +783,7 @@ async function flushPending({ keepalive = false } = {}) {
       const result = await apiFetch('/save', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(current), credentials: 'same-origin',
+        signal: AbortSignal.timeout(8000),
       });
       if (result.status === 429) { scheduleFlush(60000); return; } // rate limited: retry quietly later
       if (!result.ok) throw new Error('Save unavailable');
@@ -809,39 +810,47 @@ async function start() {
   hasSavedGame = hadLocal;
   renderBest();
   await visual.ready;
-  try {
-    // The cloud copy is keyed by this browser's token, so it can only hold something
-    // the local copy lacks when there is a token but no local save. Everyone else
-    // (new visitors, returning players) boots without any function call.
-    sync: {
-    if (hadLocal || !hasSaveToken()) break sync;
-    const response = await apiFetch('/save', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
-    if (!response.ok) throw new Error('Save unavailable');
-    const remote = await response.json();
-    if (remote) bestTile = Math.max(bestTile,
-      Number.isSafeInteger(remote.bestTile) ? remote.bestTile : 0,
-      Number.isSafeInteger(remote.peak) ? remote.peak : 0);
-    if (remote && (!hadLocal || (remote.revision ?? 0) >= revision)) {
-      visual.clear();
-      if (!loadState(remote)) throw new Error('Invalid saved game');
-      hasSavedGame = true;
-      try { localStorage.setItem(storageKey, JSON.stringify({ ...remote, bestTile })); } catch {}
-      renderBest();
-      if (!Number.isSafeInteger(remote.bestTile) || bestTile > remote.bestTile) saveState();
-    } else {
-      renderBest();
+  const restoreCloudSave = async () => {
+    try {
+      // The cloud copy is keyed by this browser's token, so it can only hold something
+      // the local copy lacks when there is a token but no local save. Everyone else
+      // (new visitors, returning players) boots without any function call.
+      sync: {
+      if (hadLocal || !hasSaveToken()) break sync;
+      const response = await apiFetch('/save', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
+      if (!response.ok) throw new Error('Save unavailable');
+      const remote = await response.json();
+      if (remote) bestTile = Math.max(bestTile,
+        Number.isSafeInteger(remote.bestTile) ? remote.bestTile : 0,
+        Number.isSafeInteger(remote.peak) ? remote.peak : 0);
+      if (remote && (!hadLocal || (remote.revision ?? 0) >= revision) && !started && !campaignMode) {
+        visual.clear();
+        if (!loadState(remote)) throw new Error('Invalid saved game');
+        hasSavedGame = true;
+        try { localStorage.setItem(storageKey, JSON.stringify({ ...remote, bestTile })); } catch {}
+        renderBest();
+        if (!Number.isSafeInteger(remote.bestTile) || bestTile > remote.bestTile) saveState();
+      } else {
+        renderBest();
+      }
+      }
+    } catch {
+      if (hadLocal) {
+        pendingSave = snapshot();
+        try { localStorage.setItem(storageKey, JSON.stringify(pendingSave)); } catch {}
+      }
+      showNote(t('note.offlineLocal'), 3500);
+    } finally {
+      booting = false;
+      note.hidden = true;
     }
-    }
-  } catch {
-    if (hadLocal) {
-      pendingSave = snapshot();
-      try { localStorage.setItem(storageKey, JSON.stringify(pendingSave)); } catch {}
-    }
-    showNote(t('note.offlineLocal'), 3500);
-  } finally {
-    booting = false;
-    note.hidden = true;
-  }
+  };
+  // In der App liegt der Token oft schon im Schlüsselbund. start() darf deshalb
+  // nicht auf DNS für supabase.co warten (sonst hängen Level-JSON und Einstieg).
+  const appShell = (typeof document !== 'undefined' && document.documentElement?.hasAttribute?.('data-app-shell'))
+    || (typeof location !== 'undefined' && location.protocol === 'capacitor:');
+  if (appShell) { booting = false; note.hidden = true; void restoreCloudSave(); }
+  else await restoreCloudSave();
   await prepareEntryScene();
 }
 
@@ -1439,7 +1448,8 @@ export const menuActions={
   },
 };
 export const ready=start();
+// Level-JSON ist lokal — nicht hinter dem Cloud-Save warten (DNS in der App kann start() verzögern).
+void loadLevels().catch(()=>{});
 // Erster Abgleich nach dem Laden, ohne den Start zu bremsen (nur wenn nötig, siehe progress-sync.mjs).
 void ready.then(()=>setTimeout(()=>{if(!duelMode)void progressSync.flush();},2500)).catch(()=>{});
-void ready.then(()=>loadLevels()).catch(()=>{});
 void ready.catch(()=> {booting=true;showNote(t('boot.graphicsFail'),60000);});

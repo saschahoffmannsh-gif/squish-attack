@@ -27,7 +27,7 @@ export function verifySync({ app = APP, log = console.log } = {}) {
   if (!html.includes('data-app-shell')) errors.push('public/game/index.html ohne data-app-shell');
   const id = readFileSync(join(pub, 'app', 'app-build-id.mjs'), 'utf8');
   if (id.includes('__APP_COMMIT__')) errors.push('app-build-id.mjs enthält noch __APP_COMMIT__ (build-web hat nicht gestempelt)');
-  if (!id.includes('1.0.3-diag')) errors.push('app-build-id.mjs ohne Marke 1.0.3-diag (alte public?)');
+  if (!id.includes('1.0.4-diag')) errors.push('app-build-id.mjs ohne Marke 1.0.4-diag (alte public?)');
   if (!errors.length) log(`sync ok: public entspricht www (${pubBuild}, ${id.match(/APP_COMMIT = '([^']+)'/)?.[1] || '?'})`);
   return errors;
 }

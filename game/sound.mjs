@@ -1,5 +1,6 @@
 import { t } from './i18n.mjs?v=launch-44';
 import {flags,ios,safari,BUILD} from './flags.mjs?v=launch-44';
+import {readDiag,onDiagChange} from './diag-flags.mjs?v=launch-44';
 // Sampled gel foley. Fetching is optional and never holds up the splash;
 // the AudioContext is created/resumed only by a real player gesture.
 // Slide/land use ralph.whitehead's CC0 Plunger Pop (#05); merge/pop use Gniffelbaf's CC0 balloon burst.
@@ -35,6 +36,14 @@ function extOrder(){
   return [first,...COMPRESSED.filter(ext=>ext!==first)];
 }
 
+// iOS/Safari: WAV first for every sample. decodeAudioData on the short AAC
+// m4a files can throw AudioConverter "empty packet descriptions" in WKWebView.
+export function burstOrder(){
+  if(ios||safari)return ['wav','m4a','mp3'];
+  const first=preferredFoleyExt();
+  return [first,...COMPRESSED.filter(ext=>ext!==first),'wav'];
+}
+
 function wavUrl(name){const u=new URL(`plop-v3/${name}.wav`,AUDIO_ROOT);u.searchParams.set('v',BUILD);return u.href;}
 function foleyUrl(name,ext){const u=new URL(`${FOLEY_VERSION}/${name}.${ext}`,AUDIO_ROOT);u.searchParams.set('v',BUILD);return u.href;}
 
@@ -50,7 +59,7 @@ export const FOLEY_FILES=Object.freeze({
   suction:wavUrl('suction'),
   count:wavUrl('count'),
   cup:foleyUrl('slide',cupOrder()[0]),
-  burst:foleyUrl('burst',preferredFoleyExt()),
+  burst:foleyUrl('burst',burstOrder()[0]),
 });
 export const MAX_SOUND_VOICES=16;
 // Star sounds in the win dialog: same slide sample, rising per star.
@@ -87,8 +96,10 @@ export function createGameSound(button,{
     button.textContent=enabled?'♪':'♪̸';
   }
 
-  async function unlock(){
-    if(flags.nosound||!enabled||disposed||!AudioContextCtor)return false;
+  function muted(){return flags.nosound||!!readDiag().audioOff;}
+
+  function ensureContext(){
+    if(muted()||disposed||!AudioContextCtor)return null;
     if(!context){
       context=new AudioContextCtor();
       master=context.createGain();
@@ -97,6 +108,12 @@ export function createGameSound(button,{
       limit.attack.value=.003;limit.release.value=.12;
       master.connect(limit);limit.connect(context.destination);
     }
+    return context;
+  }
+
+  async function unlock(){
+    if(muted()||!enabled||disposed||!AudioContextCtor)return false;
+    ensureContext();
     if(context.state==='suspended'){
       try{await Promise.race([context.resume(),new Promise(r=>setTimeout(r,800))]);}catch{}
     }
@@ -108,12 +125,12 @@ export function createGameSound(button,{
   }
 
   async function preload(){
-    if(flags.nosound)return;
+    if(muted())return;
     if(loadPromise)return loadPromise;
     loadPromise=(async()=>{
       const jobs=[
         loadNamed('cup',cupOrder().map(ext=>foleyUrl('slide',ext))),
-        loadNamed('burst',extOrder().map(ext=>foleyUrl('burst',ext))),
+        loadNamed('burst',burstOrder().map(ext=>foleyUrl('burst',ext))),
         loadNamed('plop',[wavUrl('plop')]),
         loadNamed('suction',[wavUrl('suction')]),
         loadNamed('count',[wavUrl('count')]),
@@ -247,7 +264,7 @@ export function createGameSound(button,{
 
   function play(kind,size=1,{combo=1,pan=0,requestedAt,delay=0,fromQueue=false}={}){
     try{
-    if(flags.nosound||!enabled||paused||disposed){
+    if(muted()||!enabled||paused||disposed){
       notePlay({kind,name:sampleName(kind),skipped:'off',t:requestedAt??now()});
       return;
     }
@@ -401,10 +418,11 @@ export function createGameSound(button,{
   button?.addEventListener('click',toggle);page?.addEventListener('visibilitychange',visibility);
   page?.addEventListener('pointerdown',onGesture,{capture:true});
   render();
-  // Fetch samples during load even on iOS (no AudioContext needed). Decode
-  // still waits for unlock() on a real gesture so a stuck decodeAudioData
-  // cannot pile onto start-of-round landings.
-  if(enabled&&!flags.nosound)void preload();
+  // Fetch samples during load. Decode as soon as an AudioContext exists
+  // (works while suspended on current WKWebView) so level start is not the
+  // first decodeAudioData. A stuck decode still must not block play().
+  if(enabled&&!muted())void preload().then(()=>{try{if(ensureContext())void decode();}catch{}}).catch(()=>{});
+  onDiagChange(d=>{if(d.audioOff)stop();else if(enabled)void unlock();});
   return {
     unlock,play,collect,endCollect,stop,preload,flushQueue,
     pause(){paused=true;stop();},resume(){paused=false;},

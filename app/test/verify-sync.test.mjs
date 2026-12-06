@@ -17,7 +17,7 @@ test('verifySync beanstandet fehlendes oder ungestempeltes public', () => {
     writeFileSync(join(pub, 'build.txt'), 'launch-43\n');
     writeFileSync(join(pub, 'index.html'), '<html data-app-shell="ios"><script data-app-no-fullscreen></script></html>');
     writeFileSync(join(pub, 'app', 'native-boot.mjs'), '// boot');
-    writeFileSync(join(pub, 'app', 'app-build-id.mjs'), "export const APP_MARK = '1.0.3-diag';\nexport const APP_COMMIT = 'abc1234';\n");
+    writeFileSync(join(pub, 'app', 'app-build-id.mjs'), "export const APP_MARK = '1.0.4-diag';\nexport const APP_COMMIT = 'abc1234';\n");
     writeFileSync(join(pub, 'fusion-worker-boot.mjs'), '// worker');
     const mismatch = verifySync({ app, log: () => {} });
     assert.ok(mismatch.some(e => /weicht ab/.test(e)), mismatch.join('; '));

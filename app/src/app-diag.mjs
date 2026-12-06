@@ -12,6 +12,7 @@ const TOGGLES = [
   ['fpsCap60', 'Max. 60 FPS', 'Gegen 120 Hz ProMotion. Live.'],
   ['backdropOff', 'backdrop-filter aus', 'Live.'],
   ['hapticsOff', 'Haptik aus', 'Keine Bridge-Calls zur Taptic Engine. Live.'],
+  ['audioOff', 'Audio aus', 'Kein WebAudio, keine decodeAudioData. Live.'],
   ['adsOff', 'AdMob/UMP nicht starten', 'Braucht Neustart.'],
 ];
 
@@ -139,7 +140,7 @@ function openOverlay(page = document) {
   });
   const how = page.createElement('p');
   how.style.cssText = 'margin:10px 0 0;color:#9aa0c0;font:12px/1.35 ui-sans-serif,system-ui';
-  how.textContent = 'Reihenfolge: zuerst 3D aus (verschwindet der Ruckler, ist es der Renderer). Dann 1×, Schatten, MSAA, Partikel, Fusion, 60 FPS, Blur, Haptik, Werbung. Standard = alles aus.';
+  how.textContent = 'Reihenfolge: zuerst 3D aus (verschwindet der Ruckler, ist es der Renderer). Dann 1×, Schatten, MSAA, Partikel, Fusion, 60 FPS, Blur, Haptik, Audio, Werbung. Standard = alles aus.';
   root.append(title, ver, live, list, reset, reloadNote, reloadBtn, how);
   page.body.append(root);
   refreshReload(start);
