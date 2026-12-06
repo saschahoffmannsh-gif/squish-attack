@@ -76,9 +76,13 @@ export function installCleanScreen(graphics,host,{direct=false}={}) {
     const plane=lift?new THREE.Plane(floor.normal,floor.constant-lift):floor;
     return ray.ray.intersectPlane(plane,new THREE.Vector3());
   }
+  let lastCalW=0,lastCalH=0,lastSlot='';
   function calibrate(){
     const width=host.clientWidth,height=host.clientHeight;
     if(!width||!height)return;
+    const slotKey=`${slot.offsetLeft},${slot.offsetTop},${slot.offsetWidth},${slot.offsetHeight}`;
+    if(width===lastCalW&&height===lastCalH&&slotKey===lastSlot)return;
+    lastCalW=width;lastCalH=height;lastSlot=slotKey;
     fitStoneBoard(camera,width,height,bounds,{left:slot.offsetLeft,top:slot.offsetTop,width:slot.offsetWidth,height:slot.offsetHeight});
     projectionRevision++;
     for(let row=0;row<5;row++)for(let col=0;col<5;col++)

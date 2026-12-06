@@ -8,6 +8,7 @@
 // Alles bleibt relativ und lokal: kein Code aus dem Netz (App-Store-Richtlinie 2.5.2).
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,6 +30,11 @@ export const ROOT_INDEX = `<!doctype html>
 </html>
 `;
 
+
+export function gitShort(root = ROOT) {
+  try { return execSync('git rev-parse --short HEAD', { cwd: root, encoding: 'utf8' }).trim(); }
+  catch { return 'unknown'; }
+}
 export function buildId(root = ROOT) {
   return readFileSync(join(root, 'game', 'build.txt'), 'utf8').trim();
 }
@@ -95,8 +101,11 @@ export function build({ root = ROOT, out = WWW, log = console.log } = {}) {
   // App-Brücke
   const appOut = join(out, 'game', 'app');
   mkdirSync(appOut, { recursive: true });
+  const commit = gitShort(root);
   for (const name of readdirSync(join(APP, 'src'))) {
-    const text = readFileSync(join(APP, 'src', name), 'utf8').replaceAll('__BUILD__', build);
+    const text = readFileSync(join(APP, 'src', name), 'utf8')
+      .replaceAll('__BUILD__', build)
+      .replaceAll('__APP_COMMIT__', commit);
     writeFileSync(join(appOut, name), text);
   }
   // Start-Seite der App: Capacitor liefert Pfade ohne Dateiendung (z. B. "game/") als
@@ -107,8 +116,8 @@ export function build({ root = ROOT, out = WWW, log = console.log } = {}) {
   // Im App-Paket überflüssig: der Service Worker (wird nie registriert) und die Web-Manifest-Icons bleiben, schaden nicht.
   const problems = auditBundle(out);
   if (problems.length) throw new Error('Bundle-Prüfung fehlgeschlagen:\n' + problems.join('\n'));
-  log(`www gebaut (${build}) → ${relative(process.cwd(), out) || out}`);
-  return { build, out };
+  log(`www gebaut (${build}, ${commit}) → ${relative(process.cwd(), out) || out}`);
+  return { build, commit, out };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

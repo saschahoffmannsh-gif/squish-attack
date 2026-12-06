@@ -10,6 +10,7 @@ import {installCleanScreen} from './clean-screen.mjs?v=launch-44';
 import {applySpecial,setSpecialRuntime,deformSpecial} from './special-squish.mjs?v=launch-44';
 import {createFusion} from './fusion.mjs?v=launch-44';
 import {flags} from './flags.mjs?v=launch-44';
+import {readDiag,onDiagChange} from './diag-flags.mjs?v=launch-44';
 import {createSquishGraphics,THREE,PARAMETERS} from '../squish/squish-graphics.js?v=play-sharp-1';
 import {buildSquishy,createLabel,bindGelOptics,initializeMotion,updateSquishy as updateSquishyCore,PARAMETERS as HUD_PARAMETERS} from './original-gel-models.js?v=menu-1';
 function updateSquishy(s,...args){updateSquishyCore(s,...args);deformSpecial(s);}
@@ -39,6 +40,18 @@ export function createGameGraphics(host) {
   const originalWobble=graphics.wobble.bind(graphics);
   graphics.wobble=(id,power=.25)=>{requestFrame();return originalWobble(id,softWobblePower(power));};
   configureRenderQuality(graphics);
+  let diag=readDiag();
+  const applyDiag=()=>{
+    diag=readDiag();
+    const canvas=graphics.renderer.domElement;
+    if(diag.pixelRatio1)graphics.renderer.setPixelRatio(1);
+    else if(graphics.quality?.stats?.maximum)graphics.renderer.setPixelRatio(graphics.quality.stats.maximum);
+    if(graphics.renderer.shadowMap)graphics.renderer.shadowMap.enabled=!diag.shadowsOff;
+    if(canvas)canvas.style.visibility=diag.board3dOff?'hidden':'';
+    requestFrame({shadows:!diag.shadowsOff});
+  };
+  applyDiag();
+  onDiagChange(applyDiag);
   const canvas=graphics.renderer.domElement;
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();contextLost=true;dirty=false;
@@ -49,6 +62,7 @@ export function createGameGraphics(host) {
     contextLost=false;last=null;
     try{
       configureRenderQuality(graphics);
+      applyDiag();
       graphics.renderer.shadowMap.needsUpdate=true;
       graphics.render(0);requestFrame({shadows:true});
     }catch(error){console.warn('webgl restore failed',error);}
@@ -121,7 +135,8 @@ export function createGameGraphics(host) {
     }
     hudDirty=false;
   }
-  const resize=new ResizeObserver(()=>{hudDirty=true;requestFrame({shadows:true});});resize.observe(host);
+  let lastHostW=0,lastHostH=0;
+  const resize=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(w===lastHostW&&h===lastHostH)return;lastHostW=w;lastHostH=h;hudDirty=true;requestFrame({shadows:true});});resize.observe(host);
   let entryWarmed=false;
   async function prepareEntry() {
     const bodies=[...graphics.tiles,...[...hud].filter(([key])=>key.startsWith('queue-')).map(([,entry])=>entry.s)];
@@ -261,6 +276,7 @@ export function createGameGraphics(host) {
     if(disposed)return;raf=requestAnimationFrame(loop);
     try{
     if(contextLost)return;
+    if(diag.fpsCap60&&last!==null&&now-last<14)return;
     const wall=last===null?0:(now-last)/1000;last=now;
     if(document.hidden)return;
     if(warming)return;
@@ -309,7 +325,7 @@ export function createGameGraphics(host) {
     // Idle tables keep the last frame. Redraw only when a tile moves, a
     // spring is live, the HUD shifts, or something else dirtied the view.
     renderedLast=dirty;
-    if(dirty){graphics.render(dt);dirty=false;}
+    if(dirty){if(!diag.board3dOff)graphics.render(dt);dirty=false;}
     if(afterFrames.size)for(const fn of afterFrames){try{fn(now);}catch{}}
     const settledTime=waitJobs.length&&!frameState.paused?graphics.state.time:0;
     if(!frameState.paused)for(let i=waitJobs.length-1;i>=0;i--)if(settledTime>=waitJobs[i].until){

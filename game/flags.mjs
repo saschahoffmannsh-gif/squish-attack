@@ -1,3 +1,4 @@
+import {readDiag} from './diag-flags.mjs?v=launch-44';
 export const BUILD='launch-44';
 // URL kill-switches and a conservative default for iOS/mobile.
 //   ?debug=1        on-screen heartbeat / fps / last error
@@ -20,7 +21,7 @@ export const appShell=(typeof document!=='undefined'&&!!document.documentElement
   ||(typeof location!=='undefined'&&location.protocol==='capacitor:');
 export const flags=Object.freeze({
   debug:has('debug'),
-  nofusion:has('nofusion'),
+  nofusion:has('nofusion')||!!readDiag().fusionOff,
   noworker:has('noworker'),
   noprewarm:has('noprewarm')||(!wantPrewarm&&mobile),
   nosound:has('nosound'),

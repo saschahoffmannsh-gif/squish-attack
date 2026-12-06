@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
-    "sync": "node scripts/build-web.mjs && npx cap sync ios",
+    "sync": "node scripts/build-web.mjs && npx cap sync ios && node scripts/verify-sync.mjs",
     "open": "npx cap open ios",
     "test": "node --test test/*.test.mjs",
     "assets": "python3 scripts/make-assets.py"

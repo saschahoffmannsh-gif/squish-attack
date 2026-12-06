@@ -6,6 +6,9 @@
 // Alles lokal im App-Paket, kein Code aus dem Netz. Im Browser (ohne Capacitor) startet nur das Spiel.
 import { APP_CONFIG, resolveAdMob } from './app-config.mjs?v=__BUILD__';
 import { disableNativeFullscreen } from './disable-fullscreen.mjs?v=__BUILD__';
+import { APP_LABEL, APP_MARK, APP_COMMIT } from './app-build-id.mjs?v=__BUILD__';
+import { installAppDiag, stampBuildLabel } from './app-diag.mjs?v=__BUILD__';
+import { readDiag } from '../diag-flags.mjs?v=__BUILD__';
 import { restoreToken, persistToken } from './token-keychain.mjs?v=__BUILD__';
 import { setupConsent, createAdMobAdapter } from './admob-adapter.mjs?v=__BUILD__';
 import { createStoreKitAdapter, createAdFreeAdapter } from './store-adapter.mjs?v=__BUILD__';
@@ -14,8 +17,20 @@ import { createAttFlow } from './att-prompt.mjs?v=__BUILD__';
 const BUILD = '__BUILD__';
 const cap = globalThis.Capacitor;
 const isNative = !!cap?.isNativePlatform?.();
+globalThis.SquishAppBuild = { label: APP_LABEL, mark: APP_MARK, commit: APP_COMMIT, build: BUILD };
 // Vor dem Spiel: Fullscreen-API im WKWebView abschalten (Banner, Touch-Verzögerung, Ruckler).
 if (isNative || document.documentElement?.hasAttribute?.('data-app-shell')) disableNativeFullscreen();
+// MSAA nur über getContext-Attribute, daher vor dem Spiel an den Canvas hängen (Neustart nötig).
+const earlyDiag = readDiag();
+if (earlyDiag.msaaOff && typeof HTMLCanvasElement !== 'undefined') {
+  const orig = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+      attrs = Object.assign({}, attrs || {}, { antialias: false });
+    }
+    return orig.call(this, type, attrs);
+  };
+}
 const plugin = name => (isNative && cap.isPluginAvailable?.(name)) ? (cap.Plugins?.[name] || cap.registerPlugin(name)) : null;
 const log = (what, e) => console.warn('[app]', what, e?.message || e || '');
 const status = { build: BUILD, native: isNative, token: null, ads: null, store: null, adFree: null, errors: [] };
@@ -27,6 +42,8 @@ async function boot() {
   try { status.token = (await restoreToken({ secure, key })).source; } catch (e) { log('keychain', e); }
 
   await import(`../loading-screen.mjs?v=${BUILD}`);
+  stampBuildLabel();
+  installAppDiag();
   if (!isNative) return;
 
   // Ein neuer Token entsteht erst, wenn das Spiel ihn braucht → später nachtragen, und bei jeder App-Pause.
@@ -41,7 +58,7 @@ async function boot() {
     import(`../ad-free.mjs?v=${BUILD}`),
   ]);
 
-  const AdMob = plugin('AdMob');
+  const AdMob = readDiag().adsOff ? null : plugin('AdMob');
   if (AdMob) {
     // launch-32: beim Start nur die UMP-Einwilligung – ATT kommt später (createAttFlow).
     const admob = resolveAdMob();

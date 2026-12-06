@@ -1,3 +1,4 @@
+import {readDiag} from './diag-flags.mjs?v=launch-44';
 // Render density for the comic renderer (launch-12). Squishes are flat, opaque
 // and drawn straight into the canvas: no HDR target, no gel bloom mask and no
 // refraction pass any more. The web game still uses full 3x on iPhones, with
@@ -38,7 +39,8 @@ export function configureRenderQuality(graphics) {
   const appShell=(typeof document!=='undefined'&&document.documentElement?.hasAttribute?.('data-app-shell'))
     ||(typeof location!=='undefined'&&location.protocol==='capacitor:');
   let lostCap=null;try{const v=Number(sessionStorage.getItem(LOST_KEY));if(v>0)lostCap=v;}catch{}
-  const {maximum,minimum}=renderCaps({ios,mobile,lostCap,appShell});
+  const diag=readDiag();
+  const {maximum,minimum}=renderCaps({ios,mobile,lostCap,appShell,dpr:diag.pixelRatio1?1:undefined});
   // Bloom targets stay unused (bloom off); keep them single-sampled and tiny.
   const target=graphics.bloom?.targets?.base;if(target)target.samples=0;
   renderer.setPixelRatio(maximum);

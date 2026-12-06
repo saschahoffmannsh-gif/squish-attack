@@ -5,6 +5,7 @@
 // the system click is easy to mistake for a game sound.
 import {ios} from './flags.mjs?v=launch-44';
 import {hasNativeHaptics,haptic as nativeHaptic} from './native.mjs?v=launch-44';
+import {readDiag} from './diag-flags.mjs?v=launch-44';
 const KEY='squish-haptics-v1';
 const PATTERNS={tap:[6],move:[9],merge:[16,60,16],big:[24,60,24,60,34]};
 const TICKS={tap:1,move:1,merge:2,big:3};
@@ -30,6 +31,7 @@ export function createHaptics({page=document,storage=globalThis.localStorage}={}
   }
   function tick(){try{label?.click();}catch{}}
   function pulse(kind='move') {
+    if(readDiag().hapticsOff)return false;
     if(!enabled||!(kind in TICKS))return false;
     const now=performance.now(),rank=RANK[kind];
     // Rate limit: one pattern at a time; only a stronger one may cut in.
@@ -45,7 +47,7 @@ export function createHaptics({page=document,storage=globalThis.localStorage}={}
   return {
     pulse,
     /** One-off native pattern (gameover, win, lose); respects the Vibration setting. */
-    event(kind){return enabled&&hasNativeHaptics?nativeHaptic(kind):false;},
+    event(kind){return !readDiag().hapticsOff&&enabled&&hasNativeHaptics?nativeHaptic(kind):false;},
     prime(){if(enabled)ensureSwitch();},
     get enabled(){return enabled;},
     set enabled(value) {

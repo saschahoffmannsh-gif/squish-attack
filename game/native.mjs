@@ -42,10 +42,18 @@ export async function shareDuelCode(room) {
 export const canShare=Boolean(plugin('Share'))||(typeof navigator!=='undefined'&&typeof navigator.share==='function');
 
 // ---------- screen ----------
-let awake=false;
+// One shared slot so a second module instance cannot spam the bridge
+// (Xcode: "To Native -> KeepAwake allowSleep") on every pause/resume.
+const awakeState=globalThis.__squishKeepAwake||(globalThis.__squishKeepAwake={on:false,stats:{calls:0,awake:0,sleep:0,skipped:0,last:''}});
+export const keepAwakeStats=awakeState.stats;
 /** Keep the display on while a run is being played (released on pause/menu). */
 export function keepAwake(on) {
-  on=Boolean(on);if(on===awake)return;awake=on;
+  on=Boolean(on);
+  if(on===awakeState.on){awakeState.stats.skipped++;return;}
+  awakeState.on=on;
+  awakeState.stats.calls++;
+  if(on)awakeState.stats.awake++;else awakeState.stats.sleep++;
+  awakeState.stats.last=on?'keepAwake':'allowSleep';
   const k=plugin('KeepAwake');if(!k)return;
   void quiet(on?k.keepAwake():k.allowSleep());
 }
@@ -82,4 +90,4 @@ if(isNative){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hide,{once:true});else hide();
 }
 // Merge into the shared namespace (native-ads.mjs / shop.mjs put their register functions there).
-if(typeof globalThis!=='undefined')globalThis.SquishNative=Object.assign(globalThis.SquishNative||{},{isNative,platform,hasNativeHaptics,canShare});
+if(typeof globalThis!=='undefined')globalThis.SquishNative=Object.assign(globalThis.SquishNative||{},{isNative,platform,hasNativeHaptics,canShare,keepAwakeStats});

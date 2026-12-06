@@ -22,3 +22,11 @@ html[data-app-shell] #fullscreen-toggle { display: none !important; }
 
 /* will-change:left,top compositet nicht und kostet beim Verschieben der Steine extra Layer. */
 html[data-app-shell] .board-tile { will-change: auto; }
+
+/* Diagnose: Build-Zeile ist tippbar (5× öffnet das Overlay). */
+html[data-app-shell] #home-build,
+html[data-app-shell] #settings-build { pointer-events: auto; -webkit-user-select: none; user-select: none; }
+
+html[data-app-shell].diag-noblur,
+html[data-app-shell].diag-noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-app-shell].diag-no3d #graphics canvas { visibility: hidden; }

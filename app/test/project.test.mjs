@@ -125,5 +125,16 @@ test('Bundle-Prüfung findet Fremd-Code', () => {
     const boot = readFileSync(join(d, 'game/app/native-boot.mjs'), 'utf8');
     assert.ok(!boot.includes('__BUILD__'));
     assert.ok(!/https?:\/\//.test(boot));
+    const id = readFileSync(join(d, 'game/app/app-build-id.mjs'), 'utf8');
+    assert.ok(!id.includes('__APP_COMMIT__'));
+    assert.match(id, /APP_MARK = '1\.0\.3-diag'/);
+    assert.match(id, /APP_COMMIT = '[0-9a-f]+'/);
+    assert.match(readFileSync(join(d, 'game/index.html'), 'utf8'), /data-app-no-fullscreen/);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+test('npm run sync prüft nach cap sync, dass public dem www entspricht', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.match(pkg.scripts.sync, /verify-sync/);
+  assert.ok(existsSync(join(APP, 'scripts/verify-sync.mjs')));
+  assert.ok(existsSync(join(APP, 'src/app-diag.mjs')));
 });

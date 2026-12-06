@@ -1,3 +1,4 @@
+import {readDiag} from './diag-flags.mjs?v=launch-44';
 // Pre-rendered VFX flipbooks (Blender/Cycles, see /vfx in the source repo).
 // Each atlas is channel-packed: R = luminance tinted with the tile's gel
 // colour, G = white-hot cores and specular glints, B = coverage of physical
@@ -97,6 +98,7 @@ export function createFlipbookLayer(layer,{page=document,base=new URL('./assets/
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;for(const a of atlases.values())a.texture=null;});
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;init();for(const a of atlases.values())if(a.meta)decode(a).catch(()=>{});});
   function play(name,o){
+    if(readDiag().particlesOff)return null;
     if(!gl||!program||disposed||page.hidden)return null;
     load(name);
     if(sprites.length>=MAX_SPRITES){const i=sprites.findIndex(s=>!s.keep);sprites.splice(i<0?0:i,1);}

@@ -36,8 +36,9 @@ export function createHomeMenu({page=document,sound,reduceMotion,hooks}){
   const starsEl=page.getElementById('home-stars'),recordEl=page.getElementById('home-record');
   starsEl?.querySelector('i')?.insertAdjacentHTML('beforeend',TILE_ICONS.star);
   recordEl?.querySelector('i')?.insertAdjacentHTML('beforeend',TILE_ICONS.trophy);
-  const build=page.getElementById('settings-build');if(build)build.textContent='Squish '+BUILD;
-  const homeBuild=page.getElementById('home-build');if(homeBuild)homeBuild.textContent=BUILD;
+  const mark=globalThis.SquishAppBuild?.label;
+  const build=page.getElementById('settings-build');if(build)build.textContent=mark||('Squish '+BUILD);
+  const homeBuild=page.getElementById('home-build');if(homeBuild)homeBuild.textContent=mark||BUILD;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const reduced=()=>!!reduceMotion?.matches;
 
